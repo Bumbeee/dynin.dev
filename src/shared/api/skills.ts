@@ -13,7 +13,7 @@ export async function getSkills(lang: Language): Promise<ApiResult<SkillViewMode
     .order('level', { ascending: false });
 
   if (skillErr) return { success: false, error: { code: skillErr.code, message: skillErr.message } };
-  if (!skills) return { success: true,  [] };
+  if (!skills) return { success: true, data: [] };
 
   const skillIds = skills.map(s => s.id);
   const {  translations, error: transErr } = await supabase
