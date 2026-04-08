@@ -12,7 +12,7 @@ export async function getExperience(lang: Language): Promise<ApiResult<Experienc
     .order('display_order', { ascending: true });
 
   if (itemErr) return { success: false, error: { code: itemErr.code, message: itemErr.message } };
-  if (!items) return { success: true,  [] };
+  if (!items) return { success: true, data: [] };
 
   const itemIds = items.map(i => i.id);
   const {  translations, error: transErr } = await supabase
