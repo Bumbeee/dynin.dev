@@ -27,14 +27,11 @@ import { SkillEditDialog } from './SkillEditDialog';
 import { GeneralSkillEditDialog } from './GeneralSkillEditDialog';
 import { ExperienceEditDialog } from './ExperienceEditDialog';
 import { translations } from '@shared/lib/translations';
-import { getInitialProjects } from '@shared/lib/projects';
-import {
-  getInitialSkills,
-  getInitialGeneralSkills,
-  getInitialExperience,
-  getInitialHeroContent,
-} from '@shared/lib/content';
 import { Language, Project, Skill, GeneralSkill, ExperienceItem, HeroContent } from '@shared/types';
+import { useHeroContent, useUpdateHeroContent } from '@/shared/hooks/useHero';
+import { useProjects, useCreateProject, useUpdateProject, useDeleteProject } from '@/shared/hooks/useProject';
+import { useSkills, useCreateSkill, useUpdateSkill, useDeleteSkill } from '@/shared/hooks/useSkills';
+import { useExperience, useCreateExperience, useUpdateExperience, useDeleteExperience } from '@/shared/hooks/useExperience';
 
 // Простой пароль для демо (в реальном проекте использовать бэкенд)
 const ADMIN_PASSWORD = 'admin123';
@@ -52,13 +49,6 @@ export function Portfolio() {
   const [selectedExperience, setSelectedExperience] = useState<ExperienceItem | null>(null);
   const [isExperienceDetailOpen, setIsExperienceDetailOpen] = useState(false);
   const [skillFilter, setSkillFilter] = useState<string | null>(null);
-
-  // Data state
-  const [heroContent, setHeroContent] = useState<HeroContent>({} as HeroContent);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [skills, setSkills] = useState<Skill[]>([]);
-  const [generalSkills, setGeneralSkills] = useState<GeneralSkill[]>([]);
-  const [experience, setExperience] = useState<ExperienceItem[]>([]);
 
   // Admin state
   const [isEditMode, setIsEditMode] = useState(false);
@@ -80,27 +70,28 @@ export function Portfolio() {
 
   const t = translations[language];
 
+  // === API HOOKS ===
+  const { data: heroData, isLoading: heroLoading } = useHeroContent(language);
+  const updateHero = useUpdateHeroContent();
+  
+  const { data: projectsData, isLoading: projectsLoading } = useProjects(language);
+  const createProject = useCreateProject();
+  const updateProjectMut = useUpdateProject();
+  const deleteProjectMut = useDeleteProject();
+  
+  const { data: skillsData, isLoading: skillsLoading } = useSkills(language);
+  const createSkillMut = useCreateSkill();
+  const updateSkillMut = useUpdateSkill();
+  const deleteSkillMut = useDeleteSkill();
+  
+  const { data: experienceData, isLoading: experienceLoading } = useExperience(language);
+  const createExperienceMut = useCreateExperience();
+  const updateExperienceMut = useUpdateExperience();
+  const deleteExperienceMut = useDeleteExperience();
+
   // Сохраняем выбранный язык в localStorage
   useEffect(() => {
     localStorage.setItem('language', language);
-  }, [language]);
-
-  // Инициализация данных
-  useEffect(() => {
-    // Загружаем данные из localStorage или используем начальные
-    const savedHero = localStorage.getItem('heroContent');
-    const savedProjects = localStorage.getItem('projects');
-    const savedSkills = localStorage.getItem('skills');
-    const savedGeneralSkills = localStorage.getItem('generalSkills');
-    const savedExperience = localStorage.getItem('experience');
-
-    setHeroContent(savedHero ? JSON.parse(savedHero) : getInitialHeroContent(language));
-    setProjects(savedProjects ? JSON.parse(savedProjects) : getInitialProjects(language));
-    setSkills(savedSkills ? JSON.parse(savedSkills) : getInitialSkills());
-    setGeneralSkills(
-      savedGeneralSkills ? JSON.parse(savedGeneralSkills) : getInitialGeneralSkills(language)
-    );
-    setExperience(savedExperience ? JSON.parse(savedExperience) : getInitialExperience(language));
   }, [language]);
 
   // Отслеживание активной секции при скролле
@@ -185,9 +176,16 @@ export function Portfolio() {
     setIsProjectDialogOpen(true);
   };
 
-  const handleDeleteProject = (id: number) => {
+  const handleDeleteProject = (id: string) => {
     if (confirm(language === 'ru' ? 'Удалить проект?' : 'Delete project?')) {
-      setProjects(projects.filter(p => p.id !== id));
+      deleteProjectMut.mutate(id, {
+        onSuccess: () => {
+          alert(language === 'ru' ? 'Проект удален' : 'Project deleted');
+        },
+        onError: (error) => {
+          alert(`Error: ${error.message}`);
+        }
+      });
     }
   };
 
@@ -204,11 +202,18 @@ export function Portfolio() {
 
   const handleDeleteSkill = (id: string) => {
     if (confirm(language === 'ru' ? 'Удалить навык?' : 'Delete skill?')) {
-      setSkills(skills.filter(s => s.id !== id));
+      deleteSkillMut.mutate(id, {
+        onSuccess: () => {
+          alert(language === 'ru' ? 'Навык удален' : 'Skill deleted');
+        },
+        onError: (error) => {
+          alert(`Error: ${error.message}`);
+        }
+      });
     }
   };
 
-  // General Skill handlers
+  // General Skill handlers - пока без API, используем локальное состояние
   const handleAddGeneralSkill = () => {
     setEditingGeneralSkill(null);
     setIsGeneralSkillDialogOpen(true);
@@ -220,7 +225,7 @@ export function Portfolio() {
   };
 
   const handleDeleteGeneralSkill = (id: string) => {
-    if (confirm(language === 'ru' ? 'Удалить авык?' : 'Delete skill?')) {
+    if (confirm(language === 'ru' ? 'Удалить навык?' : 'Delete skill?')) {
       setGeneralSkills(generalSkills.filter(s => s.id !== id));
     }
   };
@@ -238,25 +243,42 @@ export function Portfolio() {
 
   const handleDeleteExperience = (id: string) => {
     if (confirm(language === 'ru' ? 'Удалить запись?' : 'Delete entry?')) {
-      setExperience(experience.filter(e => e.id !== id));
+      deleteExperienceMut.mutate(id, {
+        onSuccess: () => {
+          alert(language === 'ru' ? 'Запись удалена' : 'Entry deleted');
+        },
+        onError: (error) => {
+          alert(`Error: ${error.message}`);
+        }
+      });
     }
   };
 
-  // Hero handlers
-  const handleSaveHeroContent = (content: HeroContent) => {
-    setHeroContent(content);
+  // Hero handlers - через API mutation
+  const handleSaveHeroContent = async (content: HeroContent) => {
+    await updateHero.mutateAsync({
+      nameRu: content.name,
+      title: content.title,
+      descriptionRu: content.description,
+      inProgressTextRu: content.inProgressText,
+      availabilityStatus: content.availabilityStatus,
+      yearsInIt: content.yearsInIT,
+      projectsCount: content.projectsCount,
+      clientsCount: content.clientsCount,
+    }, {
+      onSuccess: () => {
+        alert(language === 'ru' ? 'Данные Hero сохранены' : 'Hero data saved');
+      },
+      onError: (error) => {
+        alert(`Error: ${error.message}`);
+      }
+    });
   };
 
-  // Save all changes to localStorage
+  // Save all changes to localStorage (для general skills и других локальных данных)
   const handleSaveChanges = () => {
-    localStorage.setItem('heroContent', JSON.stringify(heroContent));
-    localStorage.setItem('projects', JSON.stringify(projects));
-    localStorage.setItem('skills', JSON.stringify(skills));
     localStorage.setItem('generalSkills', JSON.stringify(generalSkills));
-    localStorage.setItem('experience', JSON.stringify(experience));
-
     alert(language === 'ru' ? '✅ Изменения сохранены успешно!' : '✅ Changes saved successfully!');
-
     setIsEditMode(false);
   };
 
@@ -269,27 +291,75 @@ export function Portfolio() {
           : 'Are you sure? All changes will be lost.'
       )
     ) {
-      localStorage.removeItem('heroContent');
-      localStorage.removeItem('projects');
-      localStorage.removeItem('skills');
       localStorage.removeItem('generalSkills');
-      localStorage.removeItem('experience');
-
-      setHeroContent(getInitialHeroContent(language));
-      setProjects(getInitialProjects(language));
-      setSkills(getInitialSkills());
-      setGeneralSkills(getInitialGeneralSkills(language));
-      setExperience(getInitialExperience(language));
-
       alert(
         language === 'ru'
           ? '✅ Данные сброшены к исходным значениям'
           : '✅ Data reset to initial values'
       );
-
       setIsEditMode(false);
     }
   };
+
+  // Helper to convert ViewModel to component props format
+  const heroContent: HeroContent = heroData ? {
+    id: heroData.id,
+    name: heroData.name,
+    title: heroData.title,
+    description: heroData.description,
+    inProgressText: heroData.inProgressText,
+    availabilityStatus: heroData.availabilityStatus,
+    yearsInIT: heroData.yearsInIt,
+    projectsCount: heroData.projectsCount,
+    clientsCount: heroData.clientsCount,
+  } : {} as HeroContent;
+
+  const projects: Project[] = projectsData?.map(p => ({
+    id: p.id,
+    category: p.category,
+    title: p.title,
+    description: p.description,
+    fullDescription: p.fullDescription,
+    imageUrl: p.imageUrl,
+    githubUrl: p.githubUrl,
+    demoUrl: p.demoUrl,
+    tags: p.tags,
+    technologies: p.technologies,
+    impact: p.impact,
+    duration: p.duration,
+    team: p.team,
+    status: p.status,
+    achievements: p.achievements,
+  })) || [];
+
+  const skills: Skill[] = skillsData?.map(s => ({
+    id: s.id,
+    name: s.name,
+    type: s.type,
+    category: s.category,
+    level: s.level,
+    iconName: s.iconName,
+    description: s.description,
+    detailedDescription: s.detailedDescription,
+    achievements: s.achievements,
+  })) || [];
+
+  const experience: ExperienceItem[] = experienceData?.map(e => ({
+    id: e.id,
+    period: e.period,
+    title: e.title,
+    company: e.company,
+    isCurrent: e.isCurrent,
+    displayOrder: e.displayOrder,
+    technologies: e.technologies,
+    description: e.description,
+    fullDescription: e.fullDescription,
+    achievements: e.achievements,
+    responsibilities: e.responsibilities,
+  })) || [];
+
+  // General skills пока без API
+  const [generalSkills, setGeneralSkills] = useState<GeneralSkill[]>([]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50">
@@ -302,6 +372,16 @@ export function Portfolio() {
         onContactClick={() => setIsContactDialogOpen(true)}
         onAdminClick={() => setIsAdminLoginOpen(true)}
       />
+
+      {/* Loading State */}
+      {(heroLoading || projectsLoading || skillsLoading || experienceLoading) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/80">
+          <div className="text-center">
+            <div className="mb-4 h-16 w-16 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+            <p className="text-gray-600">{language === 'ru' ? 'Загрузка...' : 'Loading...'}</p>
+          </div>
+        </div>
+      )}
 
       {/* Edit Mode Toggle */}
       {isEditMode && (
